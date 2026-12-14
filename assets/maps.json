@@ -1,0 +1,123 @@
+{
+  "de_mirage": {
+    "display_name": "Mirage",
+    "pos_x": -3230,
+    "pos_y": 1713,
+    "scale": 5,
+    "verticalsections": null,
+    "images": [
+      "de_mirage_radar_psd.png"
+    ]
+  },
+  "de_inferno": {
+    "display_name": "Inferno",
+    "pos_x": -2087,
+    "pos_y": 3870,
+    "scale": 4.9,
+    "verticalsections": null,
+    "images": [
+      "de_inferno_radar_psd.png"
+    ]
+  },
+  "de_dust2": {
+    "display_name": "Dust II",
+    "pos_x": -2476,
+    "pos_y": 3239,
+    "scale": 4.4,
+    "verticalsections": null,
+    "images": [
+      "de_dust2_radar_psd.png"
+    ]
+  },
+  "de_ancient": {
+    "display_name": "Ancient",
+    "pos_x": -2953,
+    "pos_y": 2164,
+    "scale": 5,
+    "verticalsections": null,
+    "images": [
+      "de_ancient_radar_psd.png",
+      "de_ancient_v1_radar_psd.png"
+    ]
+  },
+  "de_anubis": {
+    "display_name": "Anubis",
+    "pos_x": -2796,
+    "pos_y": 3328,
+    "scale": 5.22,
+    "verticalsections": null,
+    "images": [
+      "de_anubis_radar_psd.png"
+    ]
+  },
+  "de_nuke": {
+    "display_name": "Nuke",
+    "pos_x": -3453,
+    "pos_y": 2887,
+    "scale": 7,
+    "verticalsections": {
+      "default": {
+        "AltitudeMax": 10000,
+        "AltitudeMin": -495
+      },
+      "lower": {
+        "AltitudeMax": -495,
+        "AltitudeMin": -10000
+      }
+    },
+    "images": [
+      "de_nuke_lower_radar_psd.png",
+      "de_nuke_radar_psd.png"
+    ]
+  },
+  "de_vertigo": {
+    "display_name": "Vertigo",
+    "pos_x": -3168,
+    "pos_y": 1762,
+    "scale": 4,
+    "verticalsections": {
+      "default": {
+        "AltitudeMax": 20000,
+        "AltitudeMin": 11700
+      },
+      "lower": {
+        "AltitudeMax": 11700,
+        "AltitudeMin": -10000
+      }
+    },
+    "images": [
+      "de_vertigo_lower_radar_psd.png",
+      "de_vertigo_radar_psd.png"
+    ]
+  },
+  "de_train": {
+    "display_name": "Train",
+    "pos_x": -2308,
+    "pos_y": 2078,
+    "scale": 4.082077,
+    "verticalsections": {
+      "default": {
+        "AltitudeMax": 20000,
+        "AltitudeMin": -50
+      },
+      "lower": {
+        "AltitudeMax": -50,
+        "AltitudeMin": -5000
+      }
+    },
+    "images": [
+      "de_train_lower_radar_psd.png",
+      "de_train_radar_psd.png"
+    ]
+  },
+  "de_overpass": {
+    "display_name": "Overpass",
+    "pos_x": -4831,
+    "pos_y": 1781,
+    "scale": 5.2,
+    "verticalsections": null,
+    "images": [
+      "de_overpass_radar_psd.png"
+    ]
+  }
+}

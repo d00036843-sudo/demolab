@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Демолаб — разбор демок CS2{% endblock %}
+
+{% block content %}
+<h1>Разбор демки</h1>
+<p class="lead">Закинь файл матча CS2 — получишь, где умираешь на каждой карте, кто тебя убивает и в каких раундах ты ломаешься.</p>
+
+<label class="drop" id="drop">
+  <strong>Перетащи .dem или нажми</strong>
+  <span>CS2, до 500 МБ. Файл удаляется сразу после разбора</span>
+  <input type="file" id="file" accept=".dem,.zst">
+</label>
+
+<div class="progress" id="progress">
+  <div class="bar"><i id="bar"></i></div>
+  <p id="status">отправляю…</p>
+</div>
+
+<div class="error" id="error" hidden></div>
+
+<h2>Мои разборы</h2>
+{% if matches %}
+<div class="rows">
+  {% for m in matches %}
+  <a class="row" href="/m/{{ m.job_id }}">
+    <span class="map">{{ m.map.replace('de_', '') }}</span>
+    <span class="num">{{ m.kills }} / {{ m.deaths }}</span>
+    <span class="num">{{ m.adr }} ADR</span>
+    <span class="num {{ 'win' if m.won == 1 else 'lose' if m.won == 0 else '' }}">{{ 'победа' if m.won == 1 else 'поражение' if m.won == 0 else '—' }}</span>
+    <span class="when">{{ m.created_at | datetime }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">Пока пусто. Первая демка — и здесь появится история.</p>
+{% endif %}
+
+<script src="/static/index.js"></script>
+{% endblock %}

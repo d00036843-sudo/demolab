@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+spike_out/
+*.dem
+*.dem.zst
+*.json.tmp
+.pytest_cache/

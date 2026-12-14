@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ player.name }} — {{ report.map }}{% endblock %}
+
+{% block content %}
+<div class="match-head">
+  <div class="who">
+    <div class="nick">{{ player.name }}</div>
+    <div class="meta">{{ report.map }} · {{ report.rounds_total }} раундов{% if report.server %} · {{ report.server }}{% endif %}</div>
+  </div>
+  <div class="score"><b>{{ report.score.ct }}</b> : {{ report.score.t }}</div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="k">Убийства / смерти</div><div class="v">{{ player.kills }} / {{ player.deaths }}</div></div>
+  <div class="stat"><div class="k">K/D</div><div class="v">{{ player.kd }}</div></div>
+  <div class="stat"><div class="k">ADR</div><div class="v">{{ player.adr }}</div></div>
+  <div class="stat"><div class="k">Хедшоты</div><div class="v">{{ player.hs_pct }}<small>%</small></div></div>
+  <div class="stat"><div class="k">Рейтинг</div><div class="v">{{ player.rating }}</div></div>
+  <div class="stat"><div class="k">KAST</div><div class="v">{{ player.kast }}<small>%</small></div></div>
+  <div class="stat"><div class="k">Первым умер</div><div class="v">{{ player.opening_deaths }}<small> раз</small></div></div>
+  <div class="stat"><div class="k">Из них слито</div><div class="v">{{ player.lost_after_opening }}<small> раундов</small></div></div>
+</div>
+
+<div class="board">
+  <div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-layer="deaths">Мои смерти</button>
+      <button class="tab" data-layer="team">Смерти команды</button>
+      <button class="tab" data-layer="kills">Мои убийства</button>
+    </div>
+    <div class="radar-wrap">
+      <div id="radars"></div>
+      <div class="legend">
+        <span><i style="background:#c9705f"></i>смерть</span>
+        <span><i style="background:#d8a657"></i>убийство</span>
+        <span><i style="background:#7f8b99"></i>команда</span>
+      </div>
+    </div>
+    <p class="note">Точки ставятся по координатам из демки. На Nuke и Train верх и низ показаны отдельно.</p>
+  </div>
+
+  <div>
+    <h2>Кто тебя убивает</h2>
+    {% if player.top_killers %}
+    <ul class="killers">
+      {% for k in player.top_killers %}
+      <li>
+        <div>
+          <div class="n">{{ k.name }}</div>
+          <div class="w">{{ k.weapons | weapons }}</div>
+        </div>
+        <div class="c">{{ k.count }}×</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Тебя не убили ни разу. Бывает.</p>
+    {% endif %}
+
+    <h2>Раунды</h2>
+    <div class="rounds">
+      {% for r in player.rounds %}
+      <div class="round {{ 'win' if r.won else 'lose' if r.won == false else '' }} {{ 'opening' if r.opening_death else '' }}"
+           title="Раунд {{ r.round }}: {{ r.kills }} убийств, {{ 'умер' if r.died else 'выжил' }}{{ ', умер первым' if r.opening_death else '' }}">
+        {{ r.round }}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="note">Зелёные — выиграны, красные — проиграны. Точка внизу — ты умер первым в раунде.</p>
+  </div>
+</div>
+
+<div class="donate">
+  <p>Разбор бесплатный и без регистрации. Если он показал тебе что-то, чего ты о себе не знал, — закинь на сервер.</p>
+  <a class="btn" href="/support">Поддержать</a>
+</div>
+
+<script id="report-data" type="application/json">{{ {"map": report.map, "deaths": player.heat_deaths, "kills": player.heat_kills, "team": player.heat_team_deaths} | tojson }}</script>
+<script src="/static/report.js"></script>
+{% endblock %}

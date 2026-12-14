@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Кто ты в этом матче{% endblock %}
+
+{% block content %}
+<h1>Кто из них ты?</h1>
+<p class="lead">Демка — это матч целиком, в ней десять игроков. Выбери себя, и отчёт соберётся по тебе.</p>
+
+<div class="players" id="players">
+  {% for p in report.players %}
+  <div class="player" data-steamid="{{ p.steamid }}">
+    <div>
+      <div class="nick">{{ p.name }}</div>
+      <div class="sid">{{ p.steamid }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="error" id="error" hidden></div>
+
+<script>
+  const errorEl = document.getElementById("error");
+  document.getElementById("players").addEventListener("click", async (e) => {
+    const card = e.target.closest(".player");
+    if (!card) return;
+    const res = await fetch("/api/jobs/{{ job.id }}/select", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ steamid: card.dataset.steamid }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errorEl.textContent = data.detail || "не получилось";
+      errorEl.hidden = false;
+      return;
+    }
+    location.href = data.url;
+  });
+</script>
+{% endblock %}
