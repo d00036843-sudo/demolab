@@ -77,7 +77,15 @@ tests/        проверки разбора (pytest)
 ## Донаты
 
 Проект бесплатный, без регистрации и рекламы. Если помог — кнопка «Поддержать» на сайте.
-Ссылки на Boosty и DonationAlerts подставляются в `app/templates/support.html`.
+
+Ссылки подставляются через переменные окружения (или прямо в `app/config.py`):
+
+```powershell
+$env:DEMOLAB_BOOSTY = "https://boosty.to/ваш-ник"
+$env:DEMOLAB_DONATIONALERTS = "https://www.donationalerts.com/r/ваш-ник"
+```
+
+Пока ссылки пустые, страница `/support` честно пишет, что они не подключены.
 
 ## Ограничения
 

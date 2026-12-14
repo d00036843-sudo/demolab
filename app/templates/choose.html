@@ -1,22 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Кто ты в этом матче{% endblock %}
+{% block title %}Кто ты в этом матче — Демолаб{% endblock %}
 
 {% block content %}
-<h1>Кто из них ты?</h1>
-<p class="lead">Демка — это матч целиком, в ней десять игроков. Выбери себя, и отчёт соберётся по тебе.</p>
-
-<div class="players" id="players">
-  {% for p in report.players %}
-  <div class="player" data-steamid="{{ p.steamid }}">
-    <div>
-      <div class="nick">{{ p.name }}</div>
-      <div class="sid">{{ p.steamid }}</div>
-    </div>
+<section class="wrap section" style="border-top: 0; padding-top: 48px">
+  <a class="back" href="/">← На главную</a>
+  <div class="section-head">
+    <h2>Кто из них ты?</h2>
+    <p>Демка — это матч целиком, в ней десять игроков. Выбери себя, и отчёт соберётся по твоему нику.</p>
   </div>
-  {% endfor %}
-</div>
 
-<div class="error" id="error" hidden></div>
+  <div class="players" id="players">
+    {% for p in report.players %}
+    <button class="player" type="button" data-steamid="{{ p.steamid }}">
+      <span>
+        <span class="nick">{{ p.name }}</span>
+        <span class="sid">{{ p.steamid }}</span>
+      </span>
+      <span class="pick">выбрать</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <div class="error" id="error" hidden></div>
+</section>
 
 <script>
   const errorEl = document.getElementById("error");

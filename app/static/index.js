@@ -1,4 +1,5 @@
 const drop = document.getElementById("drop");
+const pick = document.getElementById("pick");
 const fileInput = document.getElementById("file");
 const progress = document.getElementById("progress");
 const bar = document.getElementById("bar");
@@ -14,6 +15,8 @@ function fail(message) {
 function setStatus(text) {
   statusEl.textContent = text;
 }
+
+pick.addEventListener("click", () => fileInput.click());
 
 ["dragenter", "dragover"].forEach((evt) =>
   drop.addEventListener(evt, (e) => {

@@ -13,13 +13,25 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import db, jobs
+from . import config, db, jobs
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 MAX_BYTES = 500 * 1024 * 1024
 RATE_LIMIT = 3
 RATE_WINDOW = 60 * 60
+
+MAP_NAMES = {
+    "de_mirage": "Mirage",
+    "de_inferno": "Inferno",
+    "de_dust2": "Dust II",
+    "de_ancient": "Ancient",
+    "de_anubis": "Anubis",
+    "de_nuke": "Nuke",
+    "de_vertigo": "Vertigo",
+    "de_train": "Train",
+    "de_overpass": "Overpass",
+}
 
 app = FastAPI(title="Демолаб")
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
@@ -37,8 +49,39 @@ def _fmt_weapons(weapons: dict) -> str:
     return ", ".join(f"{name} ×{count}" for name, count in ordered)
 
 
+def _mapname(value: str) -> str:
+    return MAP_NAMES.get(value, value.removeprefix("de_").capitalize())
+
+
+def _plural(n: int, one: str, few: str, many: str) -> str:
+    n = abs(int(n))
+    if 10 <= n % 100 <= 20:
+        return many
+    if n % 10 == 1:
+        return one
+    if 2 <= n % 10 <= 4:
+        return few
+    return many
+
+
+def _server_name(value: str | None) -> str | None:
+    if not value:
+        return None
+    low = value.lower()
+    if "faceit" in low:
+        return "FACEIT"
+    if "valve" in low:
+        return "Valve"
+    if "esl" in low:
+        return "ESL"
+    return value[:42]
+
+
 templates.env.filters["datetime"] = _fmt_date
 templates.env.filters["weapons"] = _fmt_weapons
+templates.env.filters["mapname"] = _mapname
+templates.env.filters["server_name"] = _server_name
+templates.env.filters["plural"] = _plural
 
 _hits: dict[str, list[float]] = {}
 
@@ -88,7 +131,26 @@ def index(request: Request):
 
 @app.get("/support", response_class=HTMLResponse)
 def support(request: Request):
-    return templates.TemplateResponse(request=request, name="support.html", context={})
+    links = []
+    if config.BOOSTY_URL:
+        links.append(
+            {
+                "name": "Boosty",
+                "url": config.BOOSTY_URL,
+                "desc": "Разовый донат или подписка — как удобнее.",
+            }
+        )
+    if config.DONATION_ALERTS_URL:
+        links.append(
+            {
+                "name": "DonationAlerts",
+                "url": config.DONATION_ALERTS_URL,
+                "desc": "Донат с сообщением на экране.",
+            }
+        )
+    return templates.TemplateResponse(
+        request=request, name="support.html", context={"links": links}
+    )
 
 
 @app.post("/api/upload")
@@ -187,10 +249,22 @@ def match_page(request: Request, job_id: str):
     if not player:
         raise HTTPException(404, "игрок не найден в отчёте")
 
+    table = sorted(
+        report["reports"].values(),
+        key=lambda p: (-p["rating"], p["name"].lower()),
+    )
+
     response = templates.TemplateResponse(
         request=request,
         name="report.html",
-        context={"job": job, "report": report, "player": player, "steamid": picked},
+        context={
+            "job": job,
+            "report": report,
+            "player": player,
+            "steamid": picked,
+            "table": table,
+            "me": picked,
+        },
     )
     response.set_cookie("dl_profile", pid, max_age=60 * 60 * 24 * 365, samesite="lax")
     return response

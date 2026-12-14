@@ -2,22 +2,66 @@
 {% block title %}Поддержать Демолаб{% endblock %}
 
 {% block content %}
-<h1>Поддержать</h1>
-<p class="lead">Демолаб бесплатный: без регистрации, без пейволла и без рекламы. Сервер, на котором он живёт, стоит денег — если разбор оказался полезным, можно скинуть сколько не жалко.</p>
-
-<div class="donate">
-  <p>Донат — это не подписка и ничего не открывает. Всё, что есть, и так доступно всем.</p>
-  <div>
-    <a class="btn" href="#" id="boosty">Boosty</a>
+<section class="wrap" style="padding-top: 52px">
+  <a class="back" href="/">← На главную</a>
+  <div class="section-head">
+    <h2>Поддержать</h2>
+    <p>Демолаб бесплатный: без регистрации, платных функций и рекламы. Но сервер, на котором он живёт, стоит денег. Если разбор пригодился — можно скинуть сколько не жалко.</p>
   </div>
-</div>
 
-<h2>На что идёт</h2>
-<div class="rows">
-  <div class="row"><span class="map">сервер</span><span class="num">~400 ₽/мес</span><span></span><span></span><span class="when">разбор демок</span></div>
-  <div class="row"><span class="map">домен</span><span class="num">~100 ₽/мес</span><span></span><span></span><span class="when">постоянная ссылка</span></div>
-  <div class="row"><span class="map">время</span><span class="num">бесплатно</span><span></span><span></span><span class="when">новые метрики и карты</span></div>
-</div>
+  {% if links %}
+  <div class="support-grid">
+    {% for link in links %}
+    <a class="donate-card" href="{{ link.url }}" target="_blank" rel="noopener">
+      <div class="name">{{ link.name }}</div>
+      <div class="desc">{{ link.desc }}</div>
+      <div class="go">перейти →</div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="donate-card">
+    <div class="name">Ссылки на донаты ещё не подключены</div>
+    <div class="desc">Владелец проекта подставит Boosty или DonationAlerts — здесь появятся кнопки.</div>
+  </div>
+  {% endif %}
 
-<p class="note">Ссылки на Boosty и DonationAlerts подставляются владельцем проекта перед запуском.</p>
+  <p class="note">Донат ничего не открывает и не является подпиской. Всё, что есть на сайте, доступно всем и так.</p>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>На что идёт</h2>
+    <p>Никакого маркетинга — просто расходы на то, чтобы сайт открывался.</p>
+  </div>
+  <div class="costs">
+    <div><span>Сервер под разбор демок</span><span>~400–700 ₽/мес</span></div>
+    <div><span>Домен</span><span>~100–200 ₽/мес</span></div>
+    <div><span>Радары карт и обновления</span><span>бесплатно</span></div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Другие способы помочь</h2>
+    <p>Деньги — не единственный вариант.</p>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="n">01</div>
+      <h3>Скинь другу</h3>
+      <p>Одна ссылка на разбор в чате — лучшая реклама. Серверу всё равно, откуда пришёл человек.</p>
+    </div>
+    <div class="step">
+      <div class="n">02</div>
+      <h3>Пришли баг</h3>
+      <p>Если цифры не сходятся или карта не рисуется — напиши в GitHub issues. Это экономит больше, чем донат.</p>
+    </div>
+    <div class="step">
+      <div class="n">03</div>
+      <h3>Дай демку</h3>
+      <p>Демки с разных карт и режимов помогают проверить разбор на чём-то кроме Mirage.</p>
+    </div>
+  </div>
+</section>
 {% endblock %}

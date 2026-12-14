@@ -2,38 +2,159 @@
 {% block title %}Демолаб — разбор демок CS2{% endblock %}
 
 {% block content %}
-<h1>Разбор демки</h1>
-<p class="lead">Закинь файл матча CS2 — получишь, где умираешь на каждой карте, кто тебя убивает и в каких раундах ты ломаешься.</p>
+<section class="wrap hero">
+  <div class="hero-copy">
+    <h1>Демка знает, где ты умираешь.</h1>
+    <p class="sub">Загрузи файл матча CS2 — увидишь свои смерти на радаре, кто тебя убивает и в каких раундах всё ломается. Бесплатно, без регистрации.</p>
 
-<label class="drop" id="drop">
-  <strong>Перетащи .dem или нажми</strong>
-  <span>CS2, до 500 МБ. Файл удаляется сразу после разбора</span>
-  <input type="file" id="file" accept=".dem,.zst">
-</label>
+    <div class="upload" id="drop">
+      <div class="upload-row">
+        <div class="upload-icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="upload-text">
+          <strong>Перетащи демку сюда</strong>
+          <span>или выбери файл на компьютере</span>
+        </div>
+        <button class="btn btn-solid" id="pick" type="button">Выбрать файл</button>
+        <input type="file" id="file" accept=".dem,.zst">
+      </div>
+      <div class="upload-meta">
+        <span>CS2</span>
+        <span>.dem и .dem.zst</span>
+        <span>до 500 МБ</span>
+        <span>удаляется после разбора</span>
+      </div>
+      <div class="progress" id="progress">
+        <div class="bar"><i id="bar"></i></div>
+        <p id="status">отправляю…</p>
+      </div>
+      <div class="error" id="error" hidden></div>
+    </div>
+  </div>
 
-<div class="progress" id="progress">
-  <div class="bar"><i id="bar"></i></div>
-  <p id="status">отправляю…</p>
-</div>
+  <div class="mapcard">
+    <div class="mapcard-head">
+      <span class="tag">de_mirage</span>
+      <span>23 раунда</span>
+    </div>
+    <div class="mapcard-body">
+      <canvas id="hero-map" width="1024" height="1024" aria-label="Пример карты смертей на Mirage"></canvas>
+    </div>
+    <div class="mapcard-foot">
+      <span class="dots">
+        <span><i style="background:#ce7b68"></i>твои смерти</span>
+        <span><i style="background:#7f8b99"></i>смерти команды</span>
+      </span>
+      <span>13 : 10</span>
+    </div>
+  </div>
+</section>
 
-<div class="error" id="error" hidden></div>
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Что в отчёте</h2>
+    <p>Три вещи, по которым видно, почему раунды складываются не в твою пользу.</p>
+  </div>
+  <div class="features">
+    <div class="feature">
+      <div class="feature-visual">
+        <div class="mini-radar">
+          <i style="left:38%;top:44%"></i>
+          <i style="left:47%;top:51%"></i>
+          <i style="left:55%;top:38%"></i>
+          <i style="left:62%;top:57%"></i>
+          <i style="left:43%;top:63%"></i>
+          <i style="left:58%;top:46%"></i>
+          <i style="left:51%;top:33%"></i>
+        </div>
+      </div>
+      <h3>Смерти на радаре</h3>
+      <p>Каждая точка — место, где тебя убили. Видно, какие позиции ты держишь зря и откуда тебя стабильно выносят.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-visual">
+        <div class="mini-killers">
+          <div><b>gNz</b><span>7×</span></div>
+          <div><b>Ashglyph</b><span>3×</span></div>
+          <div><b>HamezJashari</b><span>3×</span></div>
+        </div>
+      </div>
+      <h3>Кто тебя убивает</h3>
+      <p>Топ противников с оружием: кто из них читает твои выходы и из чего тебя стабильно снимают.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-visual">
+        <div class="mini-rounds">
+          <i class="w"></i><i class="l"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+          <i class="w"></i><i class="w"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+        </div>
+      </div>
+      <h3>Раунды</h3>
+      <p>Победы и поражения по раундам, первые смерти и сколько раундов ты слил, умерев первым.</p>
+    </div>
+  </div>
+</section>
 
-<h2>Мои разборы</h2>
+<section class="wrap section" id="how">
+  <div class="section-head">
+    <h2>Как это работает</h2>
+    <p>От файла до разбора — около десяти секунд.</p>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="n">01</div>
+      <h3>Загрузи демку</h3>
+      <p>Файл матча из CS2: «Профиль → Игры → Личный счёт → матч → Загрузить демку». Подходит .dem и .dem.zst.</p>
+    </div>
+    <div class="step">
+      <div class="n">02</div>
+      <h3>Выбери себя</h3>
+      <p>В демке десять игроков. Отметь свой ник — отчёт соберётся по тебе, остальные останутся фоном.</p>
+    </div>
+    <div class="step">
+      <div class="n">03</div>
+      <h3>Смотри разбор</h3>
+      <p>Карта смертей, убийцы, раунды. Ссылку на отчёт можно скинуть другу — она живёт сутки.</p>
+    </div>
+  </div>
+</section>
+
 {% if matches %}
-<div class="rows">
-  {% for m in matches %}
-  <a class="row" href="/m/{{ m.job_id }}">
-    <span class="map">{{ m.map.replace('de_', '') }}</span>
-    <span class="num">{{ m.kills }} / {{ m.deaths }}</span>
-    <span class="num">{{ m.adr }} ADR</span>
-    <span class="num {{ 'win' if m.won == 1 else 'lose' if m.won == 0 else '' }}">{{ 'победа' if m.won == 1 else 'поражение' if m.won == 0 else '—' }}</span>
-    <span class="when">{{ m.created_at | datetime }}</span>
-  </a>
-  {% endfor %}
-</div>
-{% else %}
-<p class="empty">Пока пусто. Первая демка — и здесь появится история.</p>
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Мои разборы</h2>
+    <p>История хранится в этом браузере и нигде не привязана к аккаунту.</p>
+  </div>
+  <div class="history">
+    {% for m in matches %}
+    <a class="history-row" href="/m/{{ m.job_id }}">
+      <span class="map">{{ m.map | mapname }}</span>
+      <span class="num">{{ m.kills }} / {{ m.deaths }}</span>
+      <span class="num">{{ m.adr }} ADR</span>
+      <span class="num {{ 'win' if m.won == 1 else 'lose' if m.won == 0 else '' }}">{{ 'победа' if m.won == 1 else 'поражение' if m.won == 0 else '—' }}</span>
+      <span class="when">{{ m.created_at | datetime }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
 {% endif %}
 
+<section class="wrap section">
+  <div class="support-band">
+    <div>
+      <h2>Проект живёт на донаты</h2>
+      <p>Разбор бесплатный: без регистрации, рекламы и платных функций. Сервер стоит денег — если отчёт оказался полезным, можно скинуть сколько не жалко.</p>
+    </div>
+    <a class="btn btn-solid" href="/support">Поддержать</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/hero.js"></script>
 <script src="/static/index.js"></script>
 {% endblock %}
