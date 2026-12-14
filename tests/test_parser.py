@@ -46,6 +46,28 @@ def test_analyze_real_demo():
 
 
 @pytest.mark.skipif(not Path(DEMO).exists(), reason="нет демки для проверки")
+def test_score_is_match_score_not_side_score():
+    report = analyze(DEMO)
+    score = report["score"]
+    # Команды меняются сторонами в перерыве, поэтому счёт — по командам,
+    # а не по числу раундов, выигранных стороной CT.
+    assert score["team1"] + score["team2"] == report["rounds_total"]
+    assert max(score["team1"], score["team2"]) == 13
+    assert [r["number"] for r in report["rounds"]] == list(
+        range(1, report["rounds_total"] + 1)
+    )
+
+
+@pytest.mark.skipif(not Path(DEMO).exists(), reason="нет демки для проверки")
+def test_knife_round_is_not_counted():
+    report = analyze(DEMO)
+    for player in report["reports"].values():
+        assert len(player["rounds"]) == report["rounds_total"]
+        for point in player["heat_deaths"]:
+            assert 1 <= point["round"] <= report["rounds_total"]
+
+
+@pytest.mark.skipif(not Path(DEMO).exists(), reason="нет демки для проверки")
 def test_coordinates_land_on_radar():
     report = analyze(DEMO)
     info = {"pos_x": -3230, "pos_y": 1713, "scale": 5.0}

@@ -7,7 +7,7 @@
     <div class="nick">{{ player.name }}</div>
     <div class="meta">{{ report.map }} · {{ report.rounds_total }} раундов{% if report.server %} · {{ report.server }}{% endif %}</div>
   </div>
-  <div class="score"><b>{{ report.score.ct }}</b> : {{ report.score.t }}</div>
+  <div class="score"><b>{{ player.team_score }}</b> : {{ player.enemy_score }}</div>
 </div>
 
 <div class="stats">

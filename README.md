@@ -31,6 +31,15 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
+Проверки (нужен `pytest`):
+
+```powershell
+.venv\Scripts\python.exe -m pip install pytest
+.venv\Scripts\python.exe -m pytest tests
+```
+
+Тесты на реальной демке включаются переменной `DEMOLAB_DEMO` (путь к `.dem`); без неё они пропускаются.
+
 ## Где взять демку
 
 В CS2: **Профиль → Игры → Личный счёт → матч → «Загрузить демку»**. Steam положит файл в

@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from demoparser2 import DemoParser
 
@@ -45,10 +46,23 @@ def _num(value) -> float | None:
     return float(value)
 
 
-def _round(value) -> int | None:
-    if value is None or (isinstance(value, float) and math.isnan(value)):
-        return None
-    return int(value) + 1
+def _side(value) -> str | None:
+    """Приводит сторону к 'CT'/'T': парсер отдаёт 'TERRORIST' в событиях."""
+    text = _text(value)
+    if text in ("TERRORIST", "T", "t"):
+        return "T"
+    if text == "CT":
+        return "CT"
+    return text
+
+
+def _is_knife_round(deaths: pd.DataFrame, round_no: int) -> bool:
+    """Ножевой раунд: больше половины смертей — от ножа."""
+    in_round = deaths[deaths["round_no"] == round_no]
+    if in_round.empty:
+        return False
+    weapons = in_round["weapon"].astype(str)
+    return float(weapons.str.startswith("knife").mean()) >= 0.5
 
 
 def analyze(demo_path: str | Path) -> dict:
@@ -66,27 +80,42 @@ def analyze(demo_path: str | Path) -> dict:
     try:
         players_df = parser.parse_player_info()
         deaths = parser.parse_event(
-            "player_death", player=["X", "Y", "Z", "team_name"], other=["total_rounds_played"]
+            "player_death", player=["X", "Y", "Z", "team_name"]
         )
-        hurts = parser.parse_event("player_hurt", other=["total_rounds_played"])
+        hurts = parser.parse_event("player_hurt")
         rounds_df = parser.parse_event("round_end")
+        starts_df = parser.parse_event("round_start")
     except Exception as exc:
         raise DemoError(f"не удалось прочитать события: {exc}") from exc
 
-    round_rows = [
-        {
-            "number": int(row["round"]) + 1,
-            "winner": _text(row["winner"]),
-            "reason": _text(row["reason"]),
-        }
-        for _, row in rounds_df.iterrows()
-        if _text(row["winner"]) in ("CT", "T")
-    ]
+    # Раунды считаем по тикам: round_end даёт конец раунда, round_start — начало.
+    # Счётчик total_rounds_played в демке включает разминочный нож и сдвинут,
+    # поэтому на него не опираемся.
+    starts = sorted(int(t) for t in starts_df["tick"].dropna())
+    round_rows: list[dict] = []
+    round_bounds: list[tuple[int, int]] = []
+    prev_end = 0
+    for _, row in rounds_df.sort_values("tick").iterrows():
+        winner = _side(row["winner"])
+        if winner not in ("CT", "T"):
+            continue  # разминка и ножевой раунд
+        end = int(row["tick"])
+        start = prev_end
+        for tick in starts:
+            if prev_end < tick <= end:
+                start = tick
+        round_bounds.append((start, end))
+        round_rows.append(
+            {
+                "number": len(round_rows) + 1,
+                "winner": winner,
+                "reason": _text(row["reason"]),
+            }
+        )
+        prev_end = end
+
     if not round_rows:
         raise DemoError("в демке нет завершённых раундов")
-
-    first_round = round_rows[0]["number"]
-    duration_rounds = len(round_rows)
 
     players = []
     for _, row in players_df.iterrows():
@@ -105,10 +134,30 @@ def analyze(demo_path: str | Path) -> dict:
     deaths["attacker_steamid"] = deaths["attacker_steamid"].map(_norm_id)
     deaths["user_steamid"] = deaths["user_steamid"].map(_norm_id)
     deaths["assister_steamid"] = deaths["assister_steamid"].map(_norm_id)
-    deaths["round_no"] = deaths["total_rounds_played"].map(_round)
-    deaths["user_team"] = deaths["user_team_name"].map(_text)
-    deaths["attacker_team"] = deaths["attacker_team_name"].map(_text)
-    deaths = deaths[deaths["round_no"].notna()]
+    deaths["user_team"] = deaths["user_team_name"].map(_side)
+    deaths["attacker_team"] = deaths["attacker_team_name"].map(_side)
+
+    ends = np.array([end for _, end in round_bounds], dtype="int64")
+    ticks = deaths["tick"].astype("int64").to_numpy()
+    # Первый раунд, который закончился не раньше смерти.
+    found = np.searchsorted(ends, ticks, side="left")
+    deaths["round_no"] = np.where(found < len(ends), found + 1, 0)
+    # Всё до старта первого раунда — разминочный нож.
+    deaths.loc[ticks < round_bounds[0][0], "round_no"] = 0
+
+    # Ножевой раунд тоже присылает round_end с победителем: отличаем по оружию
+    # и выбрасываем вместе с его смертями, иначе счёт и K/D перекошены.
+    keep = [r for r in round_rows if not _is_knife_round(deaths, r["number"])]
+    if not keep:
+        raise DemoError("в демке нет раундов с обычными убийствами")
+    renumber = {r["number"]: i + 1 for i, r in enumerate(keep)}
+    deaths["round_no"] = deaths["round_no"].map(renumber)
+    deaths = deaths[deaths["round_no"].notna()].copy()
+    deaths["round_no"] = deaths["round_no"].astype(int)
+    round_rows = [{**r, "number": renumber[r["number"]]} for r in keep]
+
+    first_round = 1
+    duration_rounds = len(round_rows)
 
     # Кто на какой стороне в каждом раунде. Стороны меняются в перерыве,
     # поэтому берём сторону из событий, а не из конца матча.
@@ -119,6 +168,56 @@ def analyze(demo_path: str | Path) -> dict:
         sid = row["user_steamid"]
         if side and sid:
             round_side.setdefault(rn, {})[sid] = side
+
+    # Принадлежность к команде: team_number стабилен весь матч,
+    # сторона в первом раунде — запасной путь для демок без team_number.
+    team_id: dict[str, int] = {}
+    numbers = sorted({p["team_number"] for p in players if p["team_number"] is not None})
+    if len(numbers) >= 2:
+        order = {num: i for i, num in enumerate(numbers)}
+        for p in players:
+            team_id[p["steamid"]] = order.get(p["team_number"], 0)
+    else:
+        ref_side = None
+        for p in players:
+            ref_side = _side_for(p["steamid"], first_round, round_side)
+            if ref_side:
+                break
+        for p in players:
+            side = _side_for(p["steamid"], first_round, round_side)
+            team_id[p["steamid"]] = 0 if side == ref_side else 1
+    for p in players:
+        p["team"] = team_id[p["steamid"]]
+
+    team_of_side: dict[int, dict[str, int]] = {}
+    for rn, sides in round_side.items():
+        for sid, side in sides.items():
+            if sid not in team_id:
+                continue
+            other = "T" if side == "CT" else "CT"
+            tid = team_id[sid]
+            team_of_side.setdefault(rn, {})[side] = tid
+            team_of_side[rn][other] = 1 - tid
+
+    round_winners: dict[int, int | None] = {}
+    team_wins = [0, 0]
+
+    def _team_for_winner(rn: int, winner: str) -> int | None:
+        team = team_of_side.get(rn, {}).get(winner)
+        if team is not None:
+            return team
+        # Раунд без смертей (истекло время): сторону берём у любого игрока.
+        for p in players:
+            side = _side_for(p["steamid"], rn, round_side)
+            if side:
+                return team_id[p["steamid"]] if side == winner else 1 - team_id[p["steamid"]]
+        return None
+
+    for rnd in round_rows:
+        team = _team_for_winner(rnd["number"], rnd["winner"])
+        round_winners[rnd["number"]] = team
+        if team is not None:
+            team_wins[team] += 1
 
     hurts = hurts.copy()
     hurts["attacker_steamid"] = hurts["attacker_steamid"].map(_norm_id)
@@ -138,8 +237,10 @@ def analyze(demo_path: str | Path) -> dict:
         "server": _text(header.get("server_name")),
         "rounds_total": duration_rounds,
         "score": {
-            "ct": sum(1 for r in round_rows if r["winner"] == "CT"),
-            "t": sum(1 for r in round_rows if r["winner"] == "T"),
+            "team1": team_wins[0],
+            "team2": team_wins[1],
+            "ct_rounds": sum(1 for r in round_rows if r["winner"] == "CT"),
+            "t_rounds": sum(1 for r in round_rows if r["winner"] == "T"),
         },
         "rounds": round_rows,
         "players": players,
@@ -149,7 +250,15 @@ def analyze(demo_path: str | Path) -> dict:
     reports: dict[str, dict] = {}
     for player in players:
         reports[player["steamid"]] = _player_report(
-            player, players, deaths, round_rows, round_side, damage_by_player, duration_rounds
+            player,
+            players,
+            deaths,
+            round_rows,
+            round_side,
+            damage_by_player,
+            duration_rounds,
+            team_wins,
+            round_winners,
         )
 
     match["reports"] = reports
@@ -164,6 +273,8 @@ def _player_report(
     round_side: dict[int, dict[str, str]],
     damage_by_player: dict[str, float],
     duration_rounds: int,
+    team_wins: list[int],
+    round_winners: dict[int, int | None],
 ) -> dict:
     sid = player["steamid"]
     name_of = {p["steamid"]: p["name"] for p in players}
@@ -191,25 +302,32 @@ def _player_report(
     rating = _rating(kast, kpr, dpr, impact, adr)
 
     my_rounds = []
+    my_team = player.get("team", 0)
     first_death_rounds = 0
     lost_after_first = 0
     for rnd in round_rows:
         rn = rnd["number"]
         my_side = _side_for(sid, rn, round_side)
+        winner_team = round_winners.get(rn)
+        if winner_team is not None:
+            won: bool | None = winner_team == my_team
+        elif my_side is not None:
+            won = rnd["winner"] == my_side
+        else:
+            won = None
         round_deaths = deaths[deaths["round_no"] == rn].sort_values("tick")
         my_kills = int((round_deaths["attacker_steamid"] == sid).sum())
         my_death = round_deaths[round_deaths["user_steamid"] == sid]
         first = round_deaths.head(1)
         is_first = bool(len(first) and first.iloc[0]["user_steamid"] == sid)
-        won = my_side is not None and rnd["winner"] == my_side
         if is_first:
             first_death_rounds += 1
-            if not won:
+            if won is False:
                 lost_after_first += 1
         my_rounds.append(
             {
                 "round": rn,
-                "won": bool(won) if my_side else None,
+                "won": won,
                 "kills": my_kills,
                 "died": bool(len(my_death)),
                 "opening_death": is_first,
@@ -278,6 +396,9 @@ def _player_report(
     return {
         "steamid": sid,
         "name": player["name"],
+        "team": player.get("team", 0),
+        "team_score": team_wins[player.get("team", 0)],
+        "enemy_score": team_wins[1 - player.get("team", 0)],
         "kills": kills,
         "deaths": deaths_n,
         "assists": assists,
