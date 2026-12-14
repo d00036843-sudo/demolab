@@ -1,5 +1,5 @@
 const DATA = JSON.parse(document.getElementById("report-data").textContent);
-const COLORS = { deaths: "#ce7b68", kills: "#e0a458", team: "#7f8b99" };
+const COLORS = { deaths: "#f2f2f2", kills: "#0a0a0b", team: "#5c5c62" };
 const RADAR_SIZE = 1024;
 
 let maps = null;
@@ -87,16 +87,16 @@ function drawSection(section, host) {
     ctx.shadowColor = "rgba(0, 0, 0, .85)";
     ctx.shadowBlur = 3 * k;
     ctx.fillStyle = COLORS[layer];
+    ctx.strokeStyle = layer === "kills" ? "#f2f2f2" : "rgba(8, 8, 9, .6)";
+    ctx.lineWidth = (layer === "kills" ? 2 : 1.4) * k;
     ctx.globalAlpha = 0.95;
     for (const p of points) {
       if (p.x === null || p.y === null) continue;
       const px = ((p.x - info.pos_x) / info.scale) * k - box.x;
       const py = ((info.pos_y - p.y) / info.scale) * k - box.y;
       ctx.beginPath();
-      ctx.arc(px, py, 6.5 * k, 0, Math.PI * 2);
+      ctx.arc(px, py, (layer === "kills" ? 5 : 6.5) * k, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(8, 10, 12, .55)";
-      ctx.lineWidth = 1.4 * k;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

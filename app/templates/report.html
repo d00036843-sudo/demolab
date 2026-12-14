@@ -50,10 +50,31 @@
       <div class="v">{{ player.opening_deaths }}<small>{{ player.opening_deaths | plural('раз', 'раза', 'раз') }}</small></div>
     </div>
     <div class="stat">
-      <div class="k">Слито после этого</div>
-      <div class="v">{{ player.lost_after_opening }}<small>{{ player.lost_after_opening | plural('раунд', 'раунда', 'раундов') }}</small></div>
+      <div class="k">Умер без размена</div>
+      <div class="v">{{ player.deaths - player.traded_deaths }}<small>{{ (player.deaths - player.traded_deaths) | plural('смерть', 'смерти', 'смертей') }}</small></div>
     </div>
   </div>
+
+  {% if player.findings %}
+  <section class="analysis">
+    <div class="section-head">
+      <h2>Разбор по шагам</h2>
+      <p>Что в этой игре пошло не так и что с этим делать. Сначала главное, потом то, что уже работает.</p>
+    </div>
+    <div class="findings">
+      {% for f in player.findings %}
+      <div class="finding {{ f.kind }}">
+        <div class="mark">{{ '!' if f.kind == 'bad' else '+' }}</div>
+        <div class="f-body">
+          <div class="f-title">{{ f.title }}</div>
+          <div class="f-detail">{{ f.detail }}</div>
+          <div class="f-advice">{{ f.advice }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
   <div class="board">
     <div>
@@ -66,9 +87,9 @@
         <div id="radars"></div>
       </div>
       <div class="legend">
-        <span><i style="background:#ce7b68"></i>смерть</span>
-        <span><i style="background:#e0a458"></i>убийство</span>
-        <span><i style="background:#7f8b99"></i>команда</span>
+        <span><i style="background:#f2f2f2"></i>смерть</span>
+        <span><i style="background:#8a8a90; border:1px solid #f2f2f2"></i>убийство</span>
+        <span><i style="background:#5a5a60"></i>команда</span>
       </div>
       <p class="note">Точки ставятся по координатам из демки. На Nuke, Vertigo и Train верхний и нижний уровень показаны отдельно.</p>
     </div>
@@ -102,11 +123,40 @@
         </div>
         {% endfor %}
       </div>
-      <p class="note">Зелёные — выиграны, красные — проиграны. Точка внизу — ты умер первым в раунде.</p>
+      <p class="note">Светлые — выиграны, тёмные — проиграны. Точка внизу — ты умер первым в раунде.</p>
     </div>
   </div>
+</section>
 
-  <h2 class="panel-title" style="margin-top: 44px">Все игроки</h2>
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Раунд за раундом</h2>
+    <p>Короткий разбор каждого раунда: что ты сделал и что из этого вышло.</p>
+  </div>
+  <div class="step-list">
+    {% for r in player.rounds %}
+    <div class="step-row {{ r.kind }}">
+      <div class="rn">{{ r.round }}</div>
+      <div class="res {{ 'w' if r.won else 'l' if r.won == false else '' }}">{{ 'W' if r.won else 'L' if r.won == false else '—' }}</div>
+      <div class="kd">{{ r.kills }}<span>/</span>{{ 1 if r.died else 0 }}</div>
+      <div class="say">
+        {{ r.note }}
+        {% if r.death %}
+        <span class="who">
+          {{ r.death.killer }}{% if r.death.weapon %} · {{ r.death.weapon }}{% endif %} · {{ r.death.sec }} c{% if r.death.traded %} · размен{% endif %}
+        </span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Все игроки</h2>
+    <p>Как этот матч провели остальные.</p>
+  </div>
   <table class="players-table">
     <thead>
       <tr>

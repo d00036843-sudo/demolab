@@ -68,6 +68,22 @@ def test_knife_round_is_not_counted():
 
 
 @pytest.mark.skipif(not Path(DEMO).exists(), reason="нет демки для проверки")
+def test_analysis_explains_every_round():
+    report = analyze(DEMO)
+    for player in report["reports"].values():
+        assert player["findings"], "у игрока должен быть разбор"
+        for finding in player["findings"]:
+            assert finding["title"] and finding["detail"] and finding["advice"]
+            assert finding["kind"] in {"bad", "good"}
+        assert len(player["rounds"]) == report["rounds_total"]
+        for rnd in player["rounds"]:
+            assert rnd["note"]
+            assert rnd["kind"] in {"bad", "ok", "good"}
+            assert 0 <= rnd["traded"] if "traded" in rnd else True
+        assert 0 <= player["traded_deaths"] <= player["deaths"]
+
+
+@pytest.mark.skipif(not Path(DEMO).exists(), reason="нет демки для проверки")
 def test_coordinates_land_on_radar():
     report = analyze(DEMO)
     info = {"pos_x": -3230, "pos_y": 1713, "scale": 5.0}

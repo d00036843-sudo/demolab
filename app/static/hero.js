@@ -65,7 +65,7 @@ function draw(sample, info) {
       if (p.kind !== "team" || p.x === null || p.y === null) continue;
       const [x, y] = project(p);
       ctx.globalAlpha = 0.45;
-      ctx.fillStyle = "#7f8b99";
+      ctx.fillStyle = "#5c5c62";
       ctx.beginPath();
       ctx.arc(x, y, 4.5 * k, 0, Math.PI * 2);
       ctx.fill();
@@ -77,7 +77,7 @@ function draw(sample, info) {
     for (const p of sample.points) {
       if (p.kind === "team" || p.x === null || p.y === null) continue;
       const [x, y] = project(p);
-      ctx.fillStyle = p.kind === "death" ? "#ce7b68" : "#e0a458";
+      ctx.fillStyle = p.kind === "death" ? "#f2f2f2" : "#9a9aa0";
       ctx.beginPath();
       ctx.arc(x, y, 6.5 * k, 0, Math.PI * 2);
       ctx.fill();

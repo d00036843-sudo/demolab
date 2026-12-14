@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Поиск демок — Демолаб{% endblock %}
+{% block description %}Поиск демок про-игроков CS2: ник → матчи и GOTV-демки на HLTV. Плюс поиск по своим разборам.{% endblock %}
+
+{% block content %}
+<section class="wrap" style="padding-top: 44px">
+  <a class="back" href="/">← На главную</a>
+
+  <div class="section-head">
+    <h2>Поиск демок</h2>
+    <p>Вбей ник про-игрока — откроется его поиск на HLTV, откуда качаются GOTV-демки матчей. Свои разборы ищутся по названию карты.</p>
+  </div>
+
+  <form class="search-form" action="/search" method="get">
+    <input name="q" value="{{ q }}" placeholder="donk, ZywOo, mirage…" autocomplete="off">
+    <button class="btn btn-solid" type="submit">Искать</button>
+  </form>
+
+  {% if q %}
+  <p class="note">Ищем «{{ q }}»: про-игроки и твои разборы.</p>
+  {% endif %}
+
+  {% if pros %}
+  <h2 class="panel-title" style="margin-top: 40px">Про-игроки</h2>
+  <div class="pros">
+    {% for p in pros %}
+    <a class="pro" href="https://www.hltv.org/search?query={{ p.nick | urlencode }}" target="_blank" rel="noopener">
+      <span class="who">
+        <span class="nick">{{ p.nick }}</span>
+        <span class="real">{{ p.real }}</span>
+      </span>
+      <span class="go">демки на HLTV →</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if q and not pros %}
+  <div class="finding" style="margin-top: 20px">
+    <div class="mark">?</div>
+    <div class="f-body">
+      <div class="f-title">«{{ q }}» нет в списке про-игроков</div>
+      <div class="f-detail">В списке только избранные ники. HLTV ищет по всей базе игроков и команд.</div>
+      <div class="f-advice"><a href="{{ hltv }}" target="_blank" rel="noopener">Открыть поиск HLTV по «{{ q }}» →</a></div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if matches %}
+  <h2 class="panel-title" style="margin-top: 40px">Мои разборы</h2>
+  <div class="history">
+    {% for m in matches %}
+    <a class="history-row" href="/m/{{ m.job_id }}">
+      <span class="map">{{ m.map | mapname }}</span>
+      <span class="num">{{ m.kills }} / {{ m.deaths }}</span>
+      <span class="num">{{ m.adr }} ADR</span>
+      <span class="num {{ 'win' if m.won == 1 else 'lose' if m.won == 0 else '' }}">{{ 'победа' if m.won == 1 else 'поражение' if m.won == 0 else '—' }}</span>
+      <span class="when">{{ m.created_at | datetime }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% elif q %}
+  <p class="note">Среди твоих разборов совпадений нет.</p>
+  {% endif %}
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Где взять свою демку</h2>
+    <p>Демолаб разбирает файлы, а не ссылки. Скачать свой матч можно так:</p>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="n">01</div>
+      <h3>Valve</h3>
+      <p>CS2 → «Профиль» → «Игры» → «Личный счёт» → матч → «Загрузить демку».</p>
+    </div>
+    <div class="step">
+      <div class="n">02</div>
+      <h3>FACEIT</h3>
+      <p>Страница матча → «Room» → кнопка загрузки демки. Файл придёт в .dem.zst.</p>
+    </div>
+    <div class="step">
+      <div class="n">03</div>
+      <h3>Про-игроки</h3>
+      <p>На HLTV открой матч и забери GOTV-демку. Она подходит так же, как своя.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

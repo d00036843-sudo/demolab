@@ -7,6 +7,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -83,6 +84,8 @@ templates.env.filters["mapname"] = _mapname
 templates.env.filters["server_name"] = _server_name
 templates.env.filters["plural"] = _plural
 
+PROS = json.loads((ASSETS / "pros.json").read_text(encoding="utf-8"))
+
 _hits: dict[str, list[float]] = {}
 
 
@@ -124,6 +127,44 @@ def index(request: Request):
         request=request,
         name="index.html",
         context={"matches": db.profile_matches(pid)},
+    )
+    response.set_cookie("dl_profile", pid, max_age=60 * 60 * 24 * 365, samesite="lax")
+    return response
+
+
+@app.get("/search", response_class=HTMLResponse)
+def search(request: Request, q: str = ""):
+    q = q.strip()[:48]
+    pid = _profile(request)
+    matches = db.profile_matches(pid)
+    pros: list[dict] = []
+
+    if q:
+        low = q.lower()
+        pros = [
+            p for p in PROS if low in p["nick"].lower() or low in p["real"].lower()
+        ]
+        matches = [
+            m
+            for m in matches
+            if low in m["map"].lower() or low in _mapname(m["map"]).lower()
+        ]
+    else:
+        pros = PROS[:8]
+
+    response = templates.TemplateResponse(
+        request=request,
+        name="search.html",
+        context={
+            "q": q,
+            "pros": pros,
+            "matches": matches[:12],
+            "hltv": (
+                f"https://www.hltv.org/search?query={quote(q)}"
+                if q
+                else "https://www.hltv.org"
+            ),
+        },
     )
     response.set_cookie("dl_profile", pid, max_age=60 * 60 * 24 * 365, samesite="lax")
     return response

@@ -151,6 +151,9 @@ def analyze(demo_path: str | Path) -> dict:
     if not keep:
         raise DemoError("в демке нет раундов с обычными убийствами")
     renumber = {r["number"]: i + 1 for i, r in enumerate(keep)}
+    kept_bounds = [
+        round_bounds[i] for i, r in enumerate(round_rows) if r["number"] in renumber
+    ]
     deaths["round_no"] = deaths["round_no"].map(renumber)
     deaths = deaths[deaths["round_no"].notna()].copy()
     deaths["round_no"] = deaths["round_no"].astype(int)
@@ -225,6 +228,15 @@ def analyze(demo_path: str | Path) -> dict:
         hurts["health"] < 0, 0
     ).fillna(0)
 
+    # Урон тоже раскладываем по раундам — по нему видно раунды «без пользы».
+    hurt_ticks = hurts["tick"].astype("int64").to_numpy()
+    hurt_found = np.searchsorted(ends, hurt_ticks, side="left")
+    hurts["round_no"] = np.where(hurt_found < len(ends), hurt_found + 1, 0)
+    hurts.loc[hurt_ticks < round_bounds[0][0], "round_no"] = 0
+    hurts["round_no"] = hurts["round_no"].map(renumber)
+    hurts = hurts[hurts["round_no"].notna()].copy()
+    hurts["round_no"] = hurts["round_no"].astype(int)
+
     damage_by_player = (
         hurts[hurts["attacker_steamid"].notna()]
         .groupby("attacker_steamid")["dmg"]
@@ -253,12 +265,14 @@ def analyze(demo_path: str | Path) -> dict:
             player,
             players,
             deaths,
-            round_rows,
-            round_side,
-            damage_by_player,
-            duration_rounds,
-            team_wins,
-            round_winners,
+            hurts=hurts,
+            round_rows=round_rows,
+            round_side=round_side,
+            damage_by_player=damage_by_player,
+            duration_rounds=duration_rounds,
+            team_wins=team_wins,
+            round_winners=round_winners,
+            round_bounds=kept_bounds,
         )
 
     match["reports"] = reports
@@ -269,12 +283,14 @@ def _player_report(
     player: dict,
     players: list[dict],
     deaths: pd.DataFrame,
+    hurts: pd.DataFrame,
     round_rows: list[dict],
     round_side: dict[int, dict[str, str]],
     damage_by_player: dict[str, float],
     duration_rounds: int,
     team_wins: list[int],
     round_winners: dict[int, int | None],
+    round_bounds: list[tuple[int, int]],
 ) -> dict:
     sid = player["steamid"]
     name_of = {p["steamid"]: p["name"] for p in players}
@@ -305,6 +321,16 @@ def _player_report(
     my_team = player.get("team", 0)
     first_death_rounds = 0
     lost_after_first = 0
+    traded_deaths = 0
+    untraded = 0
+    zero_kill_deaths = 0
+    early_deaths = 0
+    damage_round = (
+        hurts[hurts["attacker_steamid"] == sid]
+        .groupby("round_no")["dmg"]
+        .sum()
+        .to_dict()
+    )
     for rnd in round_rows:
         rn = rnd["number"]
         my_side = _side_for(sid, rn, round_side)
@@ -324,13 +350,60 @@ def _player_report(
             first_death_rounds += 1
             if won is False:
                 lost_after_first += 1
+
+        died_now = bool(len(my_death))
+        death_info = None
+        if died_now:
+            row = my_death.iloc[0]
+            killer_id = _norm_id(row.get("attacker_steamid"))
+            traded = False
+            if killer_id:
+                after = deaths[
+                    (deaths["user_steamid"] == killer_id)
+                    & (deaths["round_no"] == rn)
+                    & (deaths["tick"] >= row["tick"])
+                    & (deaths["tick"] <= row["tick"] + 384)
+                ]
+                traded = not after.empty
+            if traded:
+                traded_deaths += 1
+            else:
+                untraded += 1
+            start = round_bounds[rn - 1][0] if rn - 1 < len(round_bounds) else 0
+            secs = max(0, int((int(row["tick"]) - start) / 64))
+            death_info = {
+                "killer": name_of.get(killer_id, "мир"),
+                "weapon": _text(row.get("weapon")),
+                "sec": secs,
+                "traded": traded,
+            }
+            if my_kills == 0:
+                zero_kill_deaths += 1
+            if secs <= 30:
+                early_deaths += 1
+
+        rnd_damage = float(damage_round.get(rn, 0.0))
+        note, klass = _round_note(
+            won=won,
+            kills=my_kills,
+            died=died_now,
+            opening=is_first,
+            damage=rnd_damage,
+            traded=bool(death_info and death_info["traded"]),
+            killer=death_info["killer"] if death_info else None,
+        )
+
         my_rounds.append(
             {
                 "round": rn,
                 "won": won,
                 "kills": my_kills,
-                "died": bool(len(my_death)),
+                "died": died_now,
                 "opening_death": is_first,
+                "damage": round(rnd_damage, 0),
+                "death": death_info,
+                "note": note,
+                "kind": klass,
             }
         )
 
@@ -393,6 +466,30 @@ def _player_report(
                 }
             )
 
+    weapon_counts: dict[str, int] = {}
+    for _, row in died.iterrows():
+        weapon = (_text(row.get("weapon")) or "неизвестно").lower()
+        weapon_counts[weapon] = weapon_counts.get(weapon, 0) + 1
+
+    findings = _findings(
+        kills=kills,
+        deaths_n=deaths_n,
+        adr=adr,
+        hs_pct=100 * headshots / kills if kills else 0.0,
+        kast=kast,
+        rating=rating,
+        opening=first_death_rounds,
+        lost_after=lost_after_first,
+        traded=traded_deaths,
+        untraded=untraded,
+        top_killers=top_killers,
+        my_deaths=my_deaths,
+        rounds_total=duration_rounds,
+        weapon_counts=weapon_counts,
+        zero_kill_deaths=zero_kill_deaths,
+        early_deaths=early_deaths,
+    )
+
     return {
         "steamid": sid,
         "name": player["name"],
@@ -409,12 +506,256 @@ def _player_report(
         "kast": round(kast, 1),
         "opening_deaths": first_death_rounds,
         "lost_after_opening": lost_after_first,
+        "traded_deaths": traded_deaths,
+        "damage": round(damage),
+        "findings": findings,
         "rounds": my_rounds,
         "heat_deaths": my_deaths,
         "heat_kills": my_kills,
         "heat_team_deaths": team_deaths,
         "top_killers": top_killers,
     }
+
+
+def _round_note(
+    *,
+    won: bool | None,
+    kills: int,
+    died: bool,
+    opening: bool,
+    damage: float,
+    traded: bool,
+    killer: str | None,
+) -> tuple[str, str]:
+    """Одна строка «что случилось» и тон подсказки: bad / ok / good."""
+    won_txt = won is True
+    if opening and died:
+        if won_txt:
+            return "Умер первым, но команда отыграла 4v5 и забрала раунд.", "ok"
+        if traded:
+            return (
+                "Умер первым: размен был, но 4v5 не отыграли. "
+                "Не открывай в одиночку — флешка и напарник на размен.",
+                "bad",
+            )
+        return (
+            "Умер первым — команда осталась 4v5 и раунд проигран. "
+            "Не открывай в одиночку: флешка и напарник на размен.",
+            "bad",
+        )
+    if died and traded:
+        return (
+            ("Умер, но тебя разменяли — раунд забрали." if won_txt else "Умер, размен был, но раунд не закрыли."),
+            "ok",
+        )
+    if died and not traded:
+        if won_txt:
+            return "Умер, но раунд забрали без твоего размена.", "ok"
+        if kills >= 2:
+            return (
+                f"{kills} убийств, но тебя не разменяли и раунд проигран. "
+                "После первого фрага не оставайся один.",
+                "bad",
+            )
+        if damage < 40:
+            return (
+                "Умер, не нанеся урона и без размена — вышел под прицел. "
+                "Сначала информация, потом выход.",
+                "bad",
+            )
+        return "Умер без размена — команда осталась в меньшинстве.", "bad"
+    if died and won_txt:
+        return "Умер, но раунд за спиной забрали.", "ok"
+    if not died:
+        if won_txt and kills >= 2:
+            return f"{kills} убийств и выжил — чистый раунд.", "good"
+        if won_txt and kills == 1:
+            return "Одно убийство, выжил — раунд забрали.", "good"
+        if won_txt:
+            return "Выжил без убийств — раунд забрали напарники.", "ok"
+        if kills == 0:
+            return (
+                "Выжил без убийств в проигранном раунде — не хватило давления. "
+                "Выходи в размен, а не сохраняйся.",
+                "bad",
+            )
+        return (
+            f"{kills} убийств, выжил, но раунд проигран — не хватило последнего шага.",
+            "ok",
+        )
+    return "Раунд без исхода.", "ok"
+
+
+def _findings(
+    *,
+    kills: int,
+    deaths_n: int,
+    adr: float,
+    hs_pct: float,
+    kast: float,
+    rating: float,
+    opening: int,
+    lost_after: int,
+    traded: int,
+    untraded: int,
+    top_killers: list[dict],
+    my_deaths: list[dict],
+    rounds_total: int,
+    weapon_counts: dict[str, int],
+    zero_kill_deaths: int,
+    early_deaths: int,
+) -> list[dict]:
+    """Что не так и что с этим делать — списком, от важного к мелочам."""
+    bad: list[dict] = []
+    good: list[dict] = []
+
+    if opening >= 4 and opening >= rounds_total * 0.18:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"Ты открывал раунд и умирал: {opening} раз",
+                "detail": f"{lost_after} из этих раундов проиграны.",
+                "advice": "Не выходи первым без флешки и напарника на размен.",
+            }
+        )
+    untraded_share = untraded / deaths_n if deaths_n else 0
+    if deaths_n >= 6 and untraded_share >= 0.5:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"{untraded} смертей без размена из {deaths_n}",
+                "detail": f"{round(untraded_share * 100)}% смертей команда не компенсировала.",
+                "advice": "Держись рядом с напарником: умирай не один, а под размен.",
+            }
+        )
+    if zero_kill_deaths >= 5:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"{zero_kill_deaths} раундов умер без единого фрага",
+                "detail": "Больше половины таких смертей — до того, как ты успел нанести пользу.",
+                "advice": "Не входи первым без информации: сначала граната, затем выход вместе с напарником.",
+            }
+        )
+    if early_deaths >= 4:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"{early_deaths} смертей в первые 30 секунд",
+                "detail": "Раунд ещё не разыгран, а ты уже вне игры.",
+                "advice": "Не занимай край карты один: держи выход позже и отходи на размен.",
+            }
+        )
+    awp = sum(n for w, n in weapon_counts.items() if "awp" in w)
+    if awp >= 3:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"AWP убивал тебя {awp} раз",
+                "detail": "Снайпер стабильно держит твои линии.",
+                "advice": "Не выглядывай в открытые прострелы первым: смокай и заходи с другой стороны.",
+            }
+        )
+    if top_killers and top_killers[0]["count"] >= 4:
+        k = top_killers[0]
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"{k['name']} убил тебя {k['count']} раз",
+                "detail": "Один игрок читает твои выходы и тайминги.",
+                "advice": "Поменяй тайминг на его позиции: приходи позже или с другой стороны.",
+            }
+        )
+    cell, cell_count = _death_cluster(my_deaths)
+    if cell and cell_count >= 5 and deaths_n >= 6 and cell_count >= deaths_n * 0.25:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"{cell_count} смертей в одной зоне карты",
+                "detail": f"Раунды: {cell}.",
+                "advice": "Тебя там ждут: меняй угол выхода, заходи через смежную зону или с флешкой.",
+            }
+        )
+    if kills >= 10 and hs_pct < 40:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"Мало хедшотов: {round(hs_pct)}%",
+                "detail": "Больше половины убийств — в корпус и конечности.",
+                "advice": "Держи прицел на уровне головы и не двигайся во время выстрела.",
+            }
+        )
+    if adr < 75:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"Мало урона: {round(adr)} ADR",
+                "detail": "Ты редко успеваешь нанести урон до смерти.",
+                "advice": "Работай по флешкам напарника и бей первым, а не дожидайся размена.",
+            }
+        )
+    if kast < 68:
+        bad.append(
+            {
+                "kind": "bad",
+                "title": f"Выпадаешь из раундов: KAST {round(kast)}%",
+                "detail": "Почти треть раундов проходит без твоего убийства, помощи или выживания.",
+                "advice": "Держи контакт с командой: помогай на входе и не умирай в одиночку.",
+            }
+        )
+
+    if rating >= 1.15:
+        good.append(
+            {
+                "kind": "good",
+                "title": f"Рейтинг {round(rating, 2)} — выше среднего",
+                "detail": "По цифрам ты один из лучших в этом матче.",
+                "advice": "Сохраняй темп: такую игру команда должна строить вокруг тебя.",
+            }
+        )
+    if adr >= 85:
+        good.append(
+            {
+                "kind": "good",
+                "title": f"{round(adr)} ADR — урон есть",
+                "detail": "Ты стабильно доносишь урон до развязки раунда.",
+                "advice": "Проси флешки под свои выходы — урон превратится в фраги.",
+            }
+        )
+    if kills >= 10 and hs_pct >= 50:
+        good.append(
+            {
+                "kind": "good",
+                "title": f"{round(hs_pct)}% хедшотов",
+                "detail": "Уровень прицела в порядке.",
+                "advice": "Так держать: это то, что отличает хорошие размены от плохих.",
+            }
+        )
+    if kast >= 75:
+        good.append(
+            {
+                "kind": "good",
+                "title": f"KAST {round(kast)}% — почти всегда в раунде",
+                "detail": "Редко выпадаешь из игры.",
+                "advice": "Можно брать больше риска на себе — команда тебя подстрахует.",
+            }
+        )
+
+    return (bad[:5] + good[:2])[:6]
+
+
+def _death_cluster(my_deaths: list[dict]) -> tuple[str | None, int]:
+    """Самая плотная зона смертей: 400 юнитов по стороне."""
+    cells: dict[tuple[int, int], list[int]] = {}
+    for d in my_deaths:
+        if d.get("x") is None or d.get("y") is None:
+            continue
+        key = (int(d["x"] // 400), int(d["y"] // 400))
+        cells.setdefault(key, []).append(d["round"])
+    if not cells:
+        return None, 0
+    rounds = max(cells.values(), key=len)
+    return ", ".join(str(r) for r in sorted(rounds)), len(rounds)
 
 
 def _rating(kast: float, kpr: float, dpr: float, impact: float, adr: float) -> float:
